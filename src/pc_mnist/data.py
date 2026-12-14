@@ -27,12 +27,15 @@ def build_mnist_loaders(
     test_subset: int | None = None,
     pin_memory: bool | None = None,
     input_scale: str = "unit",
+    layout: str = "flat",
 ) -> tuple[DataLoader, DataLoader]:
     """Build MNIST loaders.
 
     Args:
         input_scale: ``unit`` keeps pixels in [0, 1] (BP default);
             ``bipolar`` maps to [-1, 1] (recommended for tanh PCN).
+        layout: ``flat`` yields ``(784,)`` vectors; ``image`` yields ``(1, 28, 28)``
+            tensors for CNN front-ends.
     """
     root = Path(data_dir)
     transform_list: list = [transforms.ToTensor()]
@@ -40,7 +43,10 @@ def build_mnist_loaders(
         transform_list.append(ScaleToBipolar())
     elif input_scale != "unit":
         raise ValueError(f"Unknown input_scale={input_scale!r}; use 'unit' or 'bipolar'")
-    transform_list.append(FlattenTransform())
+    if layout == "flat":
+        transform_list.append(FlattenTransform())
+    elif layout != "image":
+        raise ValueError(f"Unknown layout={layout!r}; use 'flat' or 'image'")
     transform = transforms.Compose(transform_list)
     train_set = datasets.MNIST(root=str(root), train=True, download=True, transform=transform)
     test_set = datasets.MNIST(root=str(root), train=False, download=True, transform=transform)

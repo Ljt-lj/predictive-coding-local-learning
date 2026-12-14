@@ -63,6 +63,13 @@ python scripts/run_all.py --cloud --device cuda
 python scripts/run_pcn.py --config configs/pcn_tuned.yaml
 # 云端：
 python scripts/run_pcn.py --config configs/cloud_pcn_tuned.yaml --device cuda
+
+# 小 CNN 前端 + PCN 分类头（CNN BP warmup 后冻结，再训 PCN）：
+python scripts/run_pcn_cnn.py --config configs/pcn_cnn.yaml
+# 云端单跑：
+python scripts/run_pcn_cnn.py --config configs/cloud_pcn_cnn.yaml --device cuda
+# 一轮 lr_learn × T_learn 网格搜索（推荐在虚拟机跑）：
+python scripts/run_pcn_cnn_search.py --config configs/cloud_pcn_cnn_search.yaml --device cuda
 ```
 
 ### 日志与断点续跑

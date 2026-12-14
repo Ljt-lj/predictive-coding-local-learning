@@ -111,6 +111,52 @@ python scripts/make_figures.py --runs-dir runs --out-dir figures
 
 ---
 
+## 7. 小 CNN + lr / T_learn 搜索（进阶）
+
+`pcn-torch` 本身是全连接 PCN。本仓库的 CNN 方案是：
+
+1. 用小型 CNN（16→32 channels）做 BP warmup，学到可分特征  
+2. 冻结 CNN，在特征上训练 PCN  
+3. 对 `lr_learn × T_learn` 做 3×3 网格搜索（默认 9 组）
+
+先拉最新代码并确认依赖：
+
+```bash
+cd predictive-coding-local-learning
+git pull
+pip install -r requirements-platform.txt
+python scripts/check_device.py
+```
+
+**推荐：直接跑搜索（云端）：**
+
+```bash
+python scripts/run_pcn_cnn_search.py --config configs/cloud_pcn_cnn_search.yaml --device cuda
+```
+
+可选冒烟（子集 + 少 trial）：
+
+```bash
+python scripts/run_pcn_cnn_search.py --config configs/cloud_pcn_cnn_search.yaml --device cuda \
+  --train-subset 4000 --test-subset 1000 --epochs 3 --max-trials 2
+```
+
+搜索结束后看：
+
+- `runs/pcn_cnn_search_*/search_summary.md`
+- `runs/pcn_cnn_search_*/search_results.csv`
+
+用最优超参加长重训：
+
+```bash
+python scripts/run_pcn_cnn.py --config configs/cloud_pcn_cnn.yaml --device cuda \
+  --lr-learn 0.003 --T-learn 32 --epochs 16
+```
+
+（把 `0.003` / `32` 换成 summary 里的 best。）
+
+---
+
 ## 常见问题
 
 1. **`torch.cuda.is_available() == False`**  
