@@ -1,0 +1,35 @@
+method: pcn_cnn
+run_prefix: pcn_cnn
+seed: 42
+batch_size: 128
+epochs: 16
+num_classes: 10
+data_dir: data
+num_workers: 0
+runs_dir: runs
+layout: image
+input_scale: bipolar
+activation: tanh
+cnn_channels:
+- 16
+- 32
+feature_dim: 256
+cnn_warmup_epochs: 3
+cnn_warmup_lr: 0.001
+freeze_encoder_after_warmup: true
+hidden:
+- 128
+T_infer: 50
+T_infer_test: 200
+T_learn: 16
+lr_infer: 0.02
+lr_learn: 0.001
+lr_learn_schedule:
+- epoch: 1
+  lr: 0.003
+- epoch: 4
+  lr: 0.0015
+- epoch: 8
+  lr: 0.0008
+early_stop_patience: 4
+use_mixed_precision: false

@@ -1,0 +1,12 @@
+{
+  "status": "completed",
+  "last_epoch": 5,
+  "target_epochs": 16,
+  "updated_at": "2026-12-14T03:57:49.745795+00:00",
+  "method": "pcn_cnn",
+  "run_id": "pcn_cnn_lr0.001_tl16_t50_20261214_115012",
+  "best_test_acc": 0.9705,
+  "best_epoch": 1,
+  "lr_learn": 0.001,
+  "T_learn": 16
+}

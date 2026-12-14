@@ -1,0 +1,21 @@
+{
+  "run_id": "pcn_cnn_lr0p005_tl64_t50_20261214_113638",
+  "method": "pcn_cnn",
+  "T_infer": 50,
+  "T_infer_test": 200,
+  "seed": 42,
+  "device": "cpu",
+  "param_count": 34048,
+  "epochs": 8,
+  "best_test_acc": 0.9608,
+  "final_test_acc": 0.9576,
+  "epochs_to_90pct": 1,
+  "mean_epoch_time_sec": 145.12780227299993,
+  "total_train_time_sec": 580.5974819560001,
+  "architecture": "cnn_encoder + pcn",
+  "shared_search_features": true,
+  "best_epoch": 1,
+  "evaluated_test_acc_best_weights": 0.9596,
+  "lr_learn": 0.005,
+  "T_learn": 64
+}

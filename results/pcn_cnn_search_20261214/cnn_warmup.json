@@ -1,0 +1,24 @@
+{
+  "warmup_epochs": 3,
+  "best_test_acc": 0.9862,
+  "history": [
+    {
+      "epoch": 1,
+      "train_acc": 0.9444333333333333,
+      "test_acc": 0.98,
+      "train_loss": 0.19207182066837947
+    },
+    {
+      "epoch": 2,
+      "train_acc": 0.9836166666666667,
+      "test_acc": 0.9862,
+      "train_loss": 0.054422112208604816
+    },
+    {
+      "epoch": 3,
+      "train_acc": 0.9895333333333334,
+      "test_acc": 0.9841,
+      "train_loss": 0.03481496013154586
+    }
+  ]
+}
