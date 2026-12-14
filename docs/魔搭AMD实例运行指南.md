@@ -128,39 +128,18 @@ pip install -r requirements-platform.txt
 python scripts/check_device.py
 ```
 
-**推荐：直接跑搜索（云端 GPU）：**
+**推荐：直接跑搜索（云端）：**
 
 ```bash
 python scripts/run_pcn_cnn_search.py --config configs/cloud_pcn_cnn_search.yaml --device cuda
 ```
 
-**纯 CPU 实例：**
-
-```bash
-# 全量 9 组搜索（约 40–90 分钟，视机器而定）
-nohup python scripts/run_pcn_cnn_search.py --config configs/pcn_cnn_search.yaml \
-  > cnn_search.log 2>&1 &
-tail -f cnn_search.log
-```
-
 可选冒烟（子集 + 少 trial）：
 
 ```bash
-python scripts/run_pcn_cnn_search.py --config configs/pcn_cnn_search.yaml \
+python scripts/run_pcn_cnn_search.py --config configs/cloud_pcn_cnn_search.yaml --device cuda \
   --train-subset 4000 --test-subset 1000 --epochs 3 --max-trials 2
 ```
-
-**续跑 / 缓存：**
-
-- trial 目录名为稳定 ID（如 `runs/pcn_cnn_lr0p001_tl32_t50/`），默认跳过已完成 trial
-- 中断后同一 search 根目录可复用 CNN 特征缓存：
-
-```bash
-python scripts/run_pcn_cnn_search.py --config configs/pcn_cnn_search.yaml \
-  --search-dir runs/pcn_cnn_search_YYYYMMDD_HHMMSS
-```
-
-未完成的 trial 若有 `checkpoint.pt`，会从断点 epoch 继续。
 
 搜索结束后看：
 
@@ -170,7 +149,7 @@ python scripts/run_pcn_cnn_search.py --config configs/pcn_cnn_search.yaml \
 用最优超参加长重训：
 
 ```bash
-python scripts/run_pcn_cnn.py --config configs/pcn_cnn.yaml \
+python scripts/run_pcn_cnn.py --config configs/cloud_pcn_cnn.yaml --device cuda \
   --lr-learn 0.003 --T-learn 32 --epochs 16
 ```
 

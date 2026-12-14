@@ -51,15 +51,9 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--test-subset", type=int, default=None)
     p.add_argument("--max-trials", type=int, default=None, help="Optional cap for smoke")
     p.add_argument(
-        "--search-dir",
-        default=None,
-        help="Reuse an existing search root (shared_encoder.pt / shared_features.pt)",
-    )
-    p.add_argument(
         "--skip-complete",
-        action=argparse.BooleanOptionalAction,
-        default=True,
-        help="Skip trials that already have metrics.json (default: on)",
+        action="store_true",
+        help="Skip a trial if its run dir already has metrics.json",
     )
     return p.parse_args()
 
@@ -67,14 +61,6 @@ def parse_args() -> argparse.Namespace:
 def _trial_tag(lr_learn: float, t_learn: int) -> str:
     lr_s = str(lr_learn).replace(".", "p")
     return f"lr{lr_s}_tl{t_learn}"
-
-
-def _stable_trial_run_id(tag: str, t_infer: Any, train_subset: Any = None) -> str:
-    """Deterministic trial id so --skip-complete / resume can find prior runs."""
-    parts = ["pcn_cnn", tag, f"t{t_infer}"]
-    if train_subset is not None:
-        parts.append(f"n{train_subset}")
-    return "_".join(str(p) for p in parts)
 
 
 def main() -> None:
@@ -112,17 +98,8 @@ def main() -> None:
         layout="image",
     )
 
-    runs_root = cfg.get("runs_dir", "runs")
-    if args.search_dir:
-        search_dir = Path(args.search_dir)
-        if not search_dir.is_absolute():
-            search_dir = project_root() / search_dir
-        search_dir.mkdir(parents=True, exist_ok=True)
-        search_id = search_dir.name
-        print(f"Resuming search root: {search_dir}")
-    else:
-        search_id = make_run_id(str(cfg.get("run_prefix", "pcn_cnn_search")))
-        search_dir = prepare_run_dir(runs_root, search_id)
+    search_id = make_run_id(str(cfg.get("run_prefix", "pcn_cnn_search")))
+    search_dir = prepare_run_dir(cfg.get("runs_dir", "runs"), search_id)
     save_config(cfg, search_dir)
     print(f"Search root: {search_dir}")
 
@@ -135,43 +112,28 @@ def main() -> None:
         from pc_mnist.logging_utils import setup_run_logger
 
         logger = setup_run_logger(search_dir, name=f"search:{search_id}")
-        enc_path = search_dir / "shared_encoder.pt"
-        feat_path = search_dir / "shared_features.pt"
-        warm_path = search_dir / "cnn_warmup.json"
-
-        if enc_path.exists() and feat_path.exists():
-            logger.info("Loading cached shared encoder + features from %s", search_dir)
-            shared_encoder_state = torch.load(enc_path, map_location="cpu")
-            shared_features = torch.load(feat_path, map_location="cpu")
-            if warm_path.exists():
-                with warm_path.open("r", encoding="utf-8") as f:
-                    warmup_info = json.load(f)
-            logger.info(
-                "Cache hit. probe_best_test=%s",
-                warmup_info.get("best_test_acc"),
-            )
-        else:
-            encoder = build_cnn_encoder(cfg)
-            probe = EncoderProbe(encoder, num_classes=int(cfg.get("num_classes", 10)))
-            warmup_info = warmup_encoder_bp(
-                probe, image_train, image_test, cfg, device, logger
-            )
-            save_json(warmup_info, warm_path)
-            shared_encoder_state = encoder.state_dict()
-            torch.save(shared_encoder_state, enc_path)
-            feat_train_x, feat_train_y = extract_features(encoder, image_train, device)
-            feat_test_x, feat_test_y = extract_features(encoder, image_test, device)
-            shared_features = {
-                "train_x": feat_train_x,
-                "train_y": feat_train_y,
-                "test_x": feat_test_x,
-                "test_y": feat_test_y,
-            }
-            torch.save(shared_features, feat_path)
-            logger.info(
-                "Shared CNN warmup done. probe_best_test=%.4f; features cached.",
-                float(warmup_info.get("best_test_acc") or 0.0),
-            )
+        encoder = build_cnn_encoder(cfg)
+        probe = EncoderProbe(encoder, num_classes=int(cfg.get("num_classes", 10)))
+        warmup_info = warmup_encoder_bp(
+            probe, image_train, image_test, cfg, device, logger
+        )
+        save_json(warmup_info, search_dir / "cnn_warmup.json")
+        shared_encoder_state = encoder.state_dict()
+        torch.save(shared_encoder_state, search_dir / "shared_encoder.pt")
+        # Pre-extract features once for all trials
+        feat_train_x, feat_train_y = extract_features(encoder, image_train, device)
+        feat_test_x, feat_test_y = extract_features(encoder, image_test, device)
+        shared_features = {
+            "train_x": feat_train_x,
+            "train_y": feat_train_y,
+            "test_x": feat_test_x,
+            "test_y": feat_test_y,
+        }
+        torch.save(shared_features, search_dir / "shared_features.pt")
+        logger.info(
+            "Shared CNN warmup done. probe_best_test=%.4f; features cached.",
+            float(warmup_info.get("best_test_acc") or 0.0),
+        )
 
     results: list[dict[str, Any]] = []
     for i, (lr_learn, t_learn) in enumerate(trials, start=1):
@@ -189,10 +151,8 @@ def main() -> None:
             trial_cfg["cnn_warmup_epochs"] = 0
             trial_cfg["freeze_encoder_after_warmup"] = True
 
-        run_id = _stable_trial_run_id(
-            tag, trial_cfg.get("T_infer"), trial_cfg.get("train_subset")
-        )
-        run_dir = prepare_run_dir(runs_root, run_id)
+        run_id = make_run_id("pcn_cnn", {"tag": tag, "T_infer": trial_cfg.get("T_infer")})
+        run_dir = prepare_run_dir(cfg.get("runs_dir", "runs"), run_id)
         metrics_path = run_dir / "metrics.json"
 
         print(f"\n=== Trial {i}/{len(trials)}: lr_learn={lr_learn} T_learn={t_learn} ===")
@@ -207,7 +167,6 @@ def main() -> None:
                 "T_learn": int(t_learn),
                 "best_test_acc": metrics.get("best_test_acc"),
                 "best_epoch": metrics.get("best_epoch"),
-                "mean_epoch_time_sec": metrics.get("mean_epoch_time_sec"),
                 "run_id": run_id,
                 "run_dir": str(run_dir),
                 "skipped": True,
@@ -227,11 +186,8 @@ def main() -> None:
                 device=device,
                 run_dir=run_dir,
                 run_id=run_id,
-                resume=True,
             )
         else:
-            from pc_mnist.checkpoint import is_run_resumable
-
             result = train_pcn_cnn_experiment(
                 image_train,
                 image_test,
@@ -239,7 +195,7 @@ def main() -> None:
                 device,
                 run_dir,
                 run_id,
-                resume=is_run_resumable(run_dir),
+                resume=False,
             )
 
         metrics = result["metrics"]
@@ -274,8 +230,9 @@ def main() -> None:
         print(f"Summary: {search_dir / 'search_summary.md'}")
         print(
             "Optional longer retrain with best knobs:\n"
-            f"  python scripts/run_pcn_cnn.py --config configs/pcn_cnn.yaml "
-            f"--lr-learn {best['lr_learn']} --T-learn {best['T_learn']} --epochs 16"
+            f"  python scripts/run_pcn_cnn.py --config configs/cloud_pcn_cnn.yaml "
+            f"--device cuda --lr-learn {best['lr_learn']} --T-learn {best['T_learn']} "
+            f"--epochs 16"
         )
 
 
@@ -287,7 +244,6 @@ def _train_pcn_on_cached_features(
     device: torch.device,
     run_dir: Path,
     run_id: str,
-    resume: bool = False,
 ) -> dict[str, Any]:
     """Train PCN using precomputed CNN features (shared across search trials)."""
     import copy
@@ -295,15 +251,7 @@ def _train_pcn_on_cached_features(
 
     from pcn_torch import test_pcn, train_pcn
 
-    from pc_mnist.checkpoint import (
-        STATUS_COMPLETED,
-        STATUS_RUNNING,
-        is_run_complete,
-        is_run_resumable,
-        load_checkpoint,
-        save_checkpoint,
-        write_status,
-    )
+    from pc_mnist.checkpoint import STATUS_COMPLETED, STATUS_RUNNING, write_status
     from pc_mnist.logging_utils import setup_run_logger
     from pc_mnist.metrics import summarize_run
     from pc_mnist.models_pcn import EnergyProbeCallback, make_train_config, resolve_lr_learn
@@ -315,12 +263,6 @@ def _train_pcn_on_cached_features(
     from pc_mnist.train_pcn_cnn import _write_energy_csv, _write_history_csv
 
     logger = setup_run_logger(run_dir, name=f"pcn_cnn:{run_id}")
-    if is_run_complete(run_dir) and (run_dir / "metrics.json").exists():
-        with (run_dir / "metrics.json").open("r", encoding="utf-8") as f:
-            metrics = json.load(f)
-        logger.info("Trial already complete; returning cached metrics.")
-        return {"metrics": metrics, "history": []}
-
     encoder = build_cnn_encoder(cfg)
     encoder.load_state_dict(encoder_state)
     encoder.eval()
@@ -352,34 +294,12 @@ def _train_pcn_on_cached_features(
     best_epoch = 0
     best_state = None
     epochs_without_improve = 0
-    start_epoch = 1
-    elapsed_before = 0.0
     probe_cb = EnergyProbeCallback()
-
-    if resume and is_run_resumable(run_dir):
-        ckpt = load_checkpoint(run_dir, map_location=device)
-        pcn.load_state_dict(ckpt["model"])
-        history_rows = list(ckpt.get("history") or [])
-        energy_steps = list(ckpt.get("energy_steps") or [])
-        start_epoch = int(ckpt.get("epoch", 0)) + 1
-        elapsed_before = float(ckpt.get("elapsed_sec", 0.0))
-        best_test_acc = float(ckpt.get("best_test_acc", -1.0))
-        best_epoch = int(ckpt.get("best_epoch", 0))
-        best_state = ckpt.get("best_state")
-        epochs_without_improve = int(ckpt.get("epochs_without_improve", 0))
-        logger.info(
-            "Resuming trial from checkpoint: next_epoch=%s/%s",
-            start_epoch,
-            epochs,
-        )
-        if start_epoch > epochs:
-            with (run_dir / "metrics.json").open("r", encoding="utf-8") as f:
-                return {"metrics": json.load(f), "history": history_rows}
 
     write_status(
         run_dir,
         status=STATUS_RUNNING,
-        last_epoch=start_epoch - 1,
+        last_epoch=0,
         target_epochs=epochs,
         extra={
             "method": "pcn_cnn",
@@ -391,7 +311,7 @@ def _train_pcn_on_cached_features(
     )
 
     total_start = time.perf_counter()
-    for epoch in range(start_epoch, epochs + 1):
+    for epoch in range(1, epochs + 1):
         epoch_start = time.perf_counter()
         lr_learn = resolve_lr_learn(cfg, epoch)
         callback = probe_cb if (epoch == 1 and not energy_steps) else None
@@ -445,40 +365,12 @@ def _train_pcn_on_cached_features(
         else:
             epochs_without_improve += 1
 
-        elapsed = elapsed_before + (time.perf_counter() - total_start)
-        save_checkpoint(
-            run_dir,
-            {
-                "epoch": epoch,
-                "model": pcn.state_dict(),
-                "history": history_rows,
-                "energy_steps": energy_steps,
-                "best_test_acc": best_test_acc,
-                "best_epoch": best_epoch,
-                "best_state": best_state,
-                "epochs_without_improve": epochs_without_improve,
-                "elapsed_sec": elapsed,
-            },
-        )
         _write_history_csv(run_dir / "history.csv", history_rows)
-        write_status(
-            run_dir,
-            status=STATUS_RUNNING,
-            last_epoch=epoch,
-            target_epochs=epochs,
-            extra={
-                "method": "pcn_cnn",
-                "run_id": run_id,
-                "best_test_acc": best_test_acc,
-                "lr_learn": cfg.get("lr_learn"),
-                "T_learn": cfg.get("T_learn"),
-            },
-        )
         if patience is not None and epochs_without_improve >= patience:
             logger.info("Early stop at epoch=%s", epoch)
             break
 
-    total_time = elapsed_before + (time.perf_counter() - total_start)
+    total_time = time.perf_counter() - total_start
     if best_state is not None:
         pcn.load_state_dict(best_state["pcn"])
     final_cfg = make_train_config({**cfg, "epochs": 1}, callback=None)
@@ -515,9 +407,6 @@ def _train_pcn_on_cached_features(
             "T_learn": cfg.get("T_learn"),
         },
     )
-    ckpt_path = run_dir / "checkpoint.pt"
-    if ckpt_path.exists():
-        ckpt_path.unlink()
     return {"metrics": metrics, "history": history_rows}
 
 
