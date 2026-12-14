@@ -157,6 +157,28 @@ python scripts/run_pcn_cnn.py --config configs/cloud_pcn_cnn.yaml --device cuda 
 
 ---
 
+## 8. 更深纯 MLP-PCN（无 BP/CNN）
+
+在 `[512,256,128]` 上对 `lr_learn × lr_infer` 做 2×2 搜索（默认 4 组）：
+
+```bash
+# CPU
+nohup python scripts/run_pcn_deep_search.py --config configs/pcn_deep_search.yaml \
+  > pcn_deep_search.log 2>&1 &
+tail -f pcn_deep_search.log
+```
+
+冒烟：
+
+```bash
+python scripts/run_pcn_deep_search.py --config configs/pcn_deep_search.yaml \
+  --train-subset 4000 --test-subset 1000 --epochs 2 --max-trials 1
+```
+
+完成后看 `runs/pcn_deep_search_*/search_summary.md`。已完成 trial 默认跳过（稳定目录名）。
+
+---
+
 ## 常见问题
 
 1. **`torch.cuda.is_available() == False`**  

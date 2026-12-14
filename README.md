@@ -70,6 +70,11 @@ python scripts/run_pcn_cnn.py --config configs/pcn_cnn.yaml
 python scripts/run_pcn_cnn.py --config configs/cloud_pcn_cnn.yaml --device cuda
 # 一轮 lr_learn × T_learn 网格搜索（推荐在虚拟机跑）：
 python scripts/run_pcn_cnn_search.py --config configs/cloud_pcn_cnn_search.yaml --device cuda
+
+# 更深纯 MLP-PCN（无 BP/CNN；小网格 lr_learn × lr_infer）：
+python scripts/run_pcn_deep_search.py --config configs/pcn_deep_search.yaml
+# 单跑：
+python scripts/run_pcn.py --config configs/pcn_deep.yaml
 ```
 
 ### 日志与断点续跑

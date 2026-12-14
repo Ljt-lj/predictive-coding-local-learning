@@ -36,6 +36,8 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--T-infer", type=int, default=None)
     p.add_argument("--T-infer-test", type=int, default=None)
     p.add_argument("--T-learn", type=int, default=None)
+    p.add_argument("--lr-learn", type=float, default=None)
+    p.add_argument("--lr-infer", type=float, default=None)
     p.add_argument("--device", default=None)
     p.add_argument("--train-subset", type=int, default=None)
     p.add_argument("--test-subset", type=int, default=None)
@@ -66,6 +68,8 @@ def main() -> None:
         "T_infer": args.T_infer,
         "T_infer_test": args.T_infer_test,
         "T_learn": args.T_learn,
+        "lr_learn": args.lr_learn,
+        "lr_infer": args.lr_infer,
         "train_subset": args.train_subset,
         "test_subset": args.test_subset,
         "seed": args.seed,
@@ -75,6 +79,9 @@ def main() -> None:
     cfg.setdefault("activation", "tanh")
     cfg.setdefault("input_scale", "bipolar")
     cfg.setdefault("lr_learn", 0.005)
+    # CLI --lr-learn should not be overridden by a baked-in schedule
+    if args.lr_learn is not None:
+        cfg.pop("lr_learn_schedule", None)
 
     runs_dir = cfg.get("runs_dir", "runs")
     resume = False

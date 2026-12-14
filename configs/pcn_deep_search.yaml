@@ -1,0 +1,23 @@
+# Small grid for deeper pure MLP-PCN (no BP-CNN)
+# 2 x 2 = 4 trials: lr_learn x lr_infer
+method: pcn_deep_search
+run_prefix: pcn_deep_search
+seed: 42
+batch_size: 128
+epochs: 12
+hidden: [512, 256, 128]
+num_classes: 10
+data_dir: data
+num_workers: 0
+runs_dir: runs
+T_infer: 50
+T_infer_test: 200
+T_learn: 32
+early_stop_patience: 4
+activation: tanh
+input_scale: bipolar
+use_mixed_precision: false
+
+search:
+  lr_learn: [0.001, 0.003]
+  lr_infer: [0.01, 0.02]
